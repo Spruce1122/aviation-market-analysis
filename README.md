@@ -1,108 +1,66 @@
-# 航空市场供需分析 Streamlit 网页
+# 国家航空市场吸引力评价系统
 
-终端用户通过浏览器访问网址、上传 `World_Development_Indicators.xlsx`，即可生成图表、统计表和完整结果ZIP。Python运行环境由云端提供，终端用户无需安装Python。
+Streamlit子应用，供商飞使用统一Excel模板更新数据并自动完成五维20指标评价。
 
-## 网页结构
+## 本地运行
 
-左侧仅保留五个一级模块：
-
-1. 数据概览
-2. 全样本分析
-3. 分国家ASK/RPK分析
-4. 出发侧（ASK_out）与到达侧（ASK_in）分析
-5. 数据与方法说明
-
-网页保留F01—F07、A01—A03、T01—T04内部编号。F05作为底层历史函数继续保留，由A01指数模式复用，网页不提供F05独立入口。
-
-## Excel要求
-
-- 文件格式：`.xlsx`，最大50MB。
-- Sheet `Data`：`Country Name`、`Country Code`、`Time`、`ASKs`、`RPKs`。
-- Sheet `country_year_ask_capacity`：`country_code`、`country_name`、`year`、`ASK_out`、`ASK_in`。
-- `Data`为必需；缺少方向Sheet时，ASK/RPK模块仍可运行，方向模块显示明确提示。
-- 缺失值保持缺失，0值保留；同比仅在相邻年份连续且前后两期均为正时计算。
-
-## Streamlit Community Cloud部署
-
-GitHub仓库根目录应直接包含 `app.py`、`requirements.txt`、`packages.txt`、`runtime.txt`、`.streamlit/`、`core/`、`plots/`、`tables/`、`components/` 和 `utils/`。
-
-1. 将本项目文件上传到GitHub仓库根目录并推送到主分支。
-2. 登录 [Streamlit Community Cloud](https://share.streamlit.io/)。
-3. 选择 **Create app**，指定GitHub仓库、主分支和入口文件 `app.py`。
-4. 点击部署。`requirements.txt`安装Python依赖，`packages.txt`安装Linux中文字体，`.streamlit/config.toml`应用上传限制和安全设置。
-5. 后续向同一分支推送代码，现有App会自动重新部署，无需删除App。
-
-终端用户只访问部署网址。上传文件及派生结果保存在当前Streamlit会话内存中；程序不把上传Excel写入项目公共目录，也不跨用户复用结果。会话刷新或失效后，内存数据随之释放。
-
-## 图表字体与云端自检
-
-- `plots/style.py`是网页预览、PNG和PDF的统一字体入口，不在单张图中单独指定字体。
-- Windows优先使用宋体/SimSun显示中文、Times New Roman显示英文和数字。
-- Linux优先注册Noto Serif CJK字体；没有Serif时再使用Noto Sans CJK。英文字体优先Liberation Serif。
-- 字体扫描同时识别`.ttf`、`.otf`和`.ttc`，并使用字体文件报告的真实family名称。
-- 应用启动时会在内存中绘制包含中文坐标、标题、图例和国家名的测试PNG。数据概览会显示实际中文字体、英文字体和自检结果。
-- 如果服务器没有任何支持中文的字体，网页会显示黄色警告并停止生成图表，服务器日志同时记录全部搜索路径，不会用缺字字体继续绘图。
-- `packages.txt`必须保留`fonts-noto-cjk`和`fonts-liberation`。部署日志应能看到这两个Linux系统包安装成功。
-
-## Linux云服务器迁移
+在仓库根目录安装依赖：
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
-streamlit run app.py --server.address 0.0.0.0 --server.port 8501
+streamlit run market_attractiveness/app.py
 ```
 
-服务器安装Noto CJK字体后运行 `fc-cache -fv`。生产环境建议由Nginx或云负载均衡器提供HTTPS和访问控制。
+## 主要功能
 
-## 本地开发与测试
+1. 单一Excel工作簿上传与数据质量检查。
+2. WDI、UN Tourism、其他年度指标、CORSIA、STRI和国家代码表自动合并。
+3. 五维20项指标标准化。
+4. 四套赋权：等权重法、修订熵权法、AI-Agent法、纯两级熵权法。
+5. 五维统一3/4有效门槛。
+6. 20个阶段逐项加入指标，输出国家排名和相邻阶段排名变化。
+7. 2023/目标年度、近三年、近五年结果及Excel导出。
 
-```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest tests -q
-python -m streamlit run app.py
-```
+## 数据更新模板
 
-批量导出与网页共用相同处理管线：
+网页左侧下载的空白模板与当前上传版采用同一结构：全部五个维度、20项二级指标集中在`01_五维原始数据`一个Sheet中。
 
-```bash
-python run_batch.py --input sample_data/World_Development_Indicators.xlsx --output results.zip
-```
+- 第1行：总表标题与五个一级维度分组
+- 第2行：每项指标的数据来源；WDI标注为WDI，非WDI来源提供可点击链接
+- 第3行：指标名称
+- 第4行起：国家—年份原始值
 
-## 隐私、临时文件和异常处理
+以ISO3代码和年份为匹配主键。上传时直接更新该Sheet的数据区即可。系统同时兼容此前多Sheet模板。
 
-- 上传文件直接以字节流读取，不保存原始文件。
-- 会话缓存键包含文件SHA256和参数；新文件上传后旧分析缓存立即失效。
-- Matplotlib只使用系统临时目录保存自身缓存；图表、表格和结果ZIP均在内存生成。
-- 输入错误以字段级提示和校验报告呈现；页面不显示服务器堆栈信息。
-- CSV/XLSX导出对潜在公式前缀进行转义，降低表格公式注入风险。
+## 当前口径
 
-## GitHub目录
+- 宏观：人均GDP、GDP年增长率、最终消费支出占GDP比重、GDP总量。
+- 微观：航空客运量、全球航空承运人起飞架次、国际旅游支出、国际旅游出入境总人次。
+- 技术：互联网使用率、高技术出口额、科技论文每百万人、TFP。
+- 政策：WUI、EnergyCost_6、CORSIA覆盖暴露度、航空运输STRI。
+- 社会文化：人口增长率、基尼系数、预期寿命、人口总数。
 
-```text
-aviation-market-analysis/
-├── .streamlit/config.toml
-├── app.py
-├── components/
-│   ├── chart_info.py
-│   ├── download.py
-│   ├── pages.py
-│   ├── sidebar.py
-│   ├── theme.py
-│   ├── time_selector.py
-│   └── upload_panel.py
-├── core/
-├── plots/
-├── tables/
-├── utils/
-├── sample_data/World_Development_Indicators.xlsx
-├── tests/
-├── DATA_AND_FIGURE_GUIDE.md
-├── requirements.txt
-├── requirements-dev.txt
-├── packages.txt
-├── runtime.txt
-└── README.md
-```
+数据规则：
+- 航空客运量、起飞架次和CORSIA暴露度的0值按缺失处理；STRI的0值保留。
+- 国际旅游出入境总人次采用5年滚动均值，窗口至少3个有效年度；2023年对应2019—2023年。
+- 基尼系数采用2019—2023窗口内最近可得值，并记录实际观测年份。
+- 1%/99%缩尾，规模指标ln(1+x)，方向统一后Min-Max转换为0—100分。
+- 每个一级维度至少3/4项指标有效，综合排名要求所有已激活维度均满足门槛。
+- 维度内排序按目标年度有效国家数从高到低，覆盖较低的指标后置。
 
-完整指标、逐图逐表读法和更新规则见 `DATA_AND_FIGURE_GUIDE.md`。
+## AI-Agent评分说明
+
+当前单Sheet上传版使用系统预设的三个Agent评分；如需调整Agent评分，可在项目后续版本中单独增加评分配置入口。AI-Agent法为固定评分归一化赋权，不会在每次运行时调用在线大模型。
+
+## 数据隐私与版本
+
+上传文件、标准化数据和结果仅在当前会话内存中处理，不写入项目目录，也不跨用户共享缓存。历史版本比较仅保留在当前会话内，正式长期归档请下载每次生成的Excel。涉及商飞内部数据时，应部署在其认可的受控环境。
+
+## 部署
+
+在Streamlit Community Cloud创建新应用：
+- Repository：`Spruce1122/aviation-market-analysis`
+- Branch：`feature/market-attractiveness-app`
+- Main file path：`market_attractiveness/app.py`
+
+该子应用与仓库根目录原有ASK/RPK网页相互独立。
