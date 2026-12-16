@@ -42,9 +42,9 @@ DIMENSIONS = OrderedDict([
 
 SCHEMES = OrderedDict([
     ("等权重法", "equal"),
-    ("修订熵权法", "entropy_intra"),
+    ("熵权法-仅二级指标", "entropy_intra"),
     ("AI-Agent法", "agent"),
-    ("纯两级熵权法", "two_level_entropy"),
+    ("熵权法-一二级指标", "two_level_entropy"),
 ])
 
 WDI_CODES = {
@@ -635,9 +635,9 @@ def calculate_weights(standardized: pd.DataFrame, agent_df: pd.DataFrame | None 
     dim_agent=_normalise_weights(dim_agent_avg)
     weights={
         "等权重法":({"d":{d:.2 for d in DIMENSIONS}}, {d:{x[0]:.25 for x in inds} for d,inds in DIMENSIONS.items()}),
-        "修订熵权法":({"d":{d:.2 for d in DIMENSIONS}}, entropy_intra),
+        "熵权法-仅二级指标":({"d":{d:.2 for d in DIMENSIONS}}, entropy_intra),
         "AI-Agent法":({"d":dim_agent}, agent_intra),
-        "纯两级熵权法":({"d":dim_entropy}, entropy_intra),
+        "熵权法-一二级指标":({"d":dim_entropy}, entropy_intra),
     }
     # Flatten weight table.
     rows=[]
